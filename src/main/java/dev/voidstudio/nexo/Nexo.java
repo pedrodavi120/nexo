@@ -59,7 +59,7 @@ public final class Nexo {
     private static String sarif(List<DictionaryChange> changes) {
         String rules = String.join(",", changes.stream().map(DictionaryChange::code).distinct()
                 .map(code -> "{\"id\":\"" + esc(code) + "\"}").toList());
-        String results = String.join(",", changes.stream().map(change -> "{\"ruleId\":\"" + esc(change.code()) + "\",\"level\":\"" + (change.severity().equals("blocker") ? "error" : "warning") + "\",\"message\":{\"text\":\"" + esc(change.field() + ": " + change.summary()) + "\"}}").toList());
+        String results = String.join(",", changes.stream().map(change -> "{\"ruleId\":\"" + esc(change.code()) + "\",\"level\":\"" + switch (change.severity()) { case "blocker" -> "error"; case "info" -> "note"; default -> "warning"; } + "\",\"properties\":{\"severity\":\"" + esc(change.severity()) + "\"},\"message\":{\"text\":\"" + esc(change.field() + ": " + change.summary()) + "\"}}").toList());
         return "{\"version\":\"2.1.0\",\"$schema\":\"https://json.schemastore.org/sarif-2.1.0.json\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"Nexo\",\"rules\":[" + rules + "]}},\"results\":[" + results + "]}]}";
     }
 
