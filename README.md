@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo-horizontal.svg" alt="Nexo" width="190">
+  <img src="assets/logo-horizontal.png" alt="Nexo" width="190">
 </p>
 
 <p align="center"><strong>Um quality gate local para dados de pesquisa em saúde.</strong></p>
