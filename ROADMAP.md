@@ -1,24 +1,21 @@
 # Roadmap
 
-## 0.1 — Validação estrutural local
+O roadmap separa a capacidade implementada de hipóteses que ainda precisam de usuários e exemplos autorizados.
 
-- [x] Fazer parsing de CSV com aspas, escapes e quebras de linha embutidas.
-- [x] Validar o primeiro perfil documentado.
-- [x] Manter valores da fonte fora dos relatórios.
-- [x] Adicionar testes sintéticos e CI para Java 17.
-- [ ] Publicar a primeira tag após revisão.
+## 0.1 — Diff local de Data Dictionary
 
-## 0.2 — Perfis reproduzíveis
+- [x] Ler CSV padrão de 18 colunas e comparar por nome de variável.
+- [x] Classificar remoções, alterações de metadados e adições.
+- [x] Emitir texto, JSON e SARIF; limiar configurável para CI.
+- [x] Não acessar registros nem conectar ao servidor.
+- [ ] Obter revisão de data managers sobre severidades e falsos positivos.
+- [ ] Confirmar variantes de cabeçalho exportadas pelas versões REDCap usadas pelos primeiros adotantes.
 
-- [ ] Separar definições versionadas de perfil da implementação do parser.
-- [ ] Adicionar relatório legível por máquina com identificadores de regra estáveis.
-- [ ] Adicionar manifesto de proveniência para versões do perfil e ferramenta.
-- [ ] Rever a política de cabeçalhos sensíveis e chaves pseudônimas.
+## Depois de feedback de usuários
 
-## 0.3 — Adaptadores de padrões
+- [ ] Adicionar parser formal de referências de Branching Logic com suporte documentado à versão alvo.
+- [ ] Comparar ordem de campos/formulários e relatório de movimentos sem confundir reordenação com remoção.
+- [ ] Oferecer baselines/allowlist somente se equipe de pesquisa pedir.
+- [ ] Definir compatibilidade semântica entre versões do formato de relatório.
 
-- [ ] Selecionar um padrão de dados de saúde e fixar sua versão.
-- [ ] Usar bibliotecas de conformidade mantidas e documentar o subconjunto coberto.
-- [ ] Manter validação terminológica separada da interpretação clínica.
-
-Nexo não diagnostica, recomenda cuidado, certifica conformidade regulatória nem estabelece que um conjunto de dados é anônimo.
+O Nexo não pretende automatizar upload ou migração enquanto não puder avaliar estado e dados do projeto com autorização explícita e revisão humana.

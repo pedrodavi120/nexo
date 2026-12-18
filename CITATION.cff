@@ -1,11 +1,13 @@
 cff-version: 1.2.0
 message: "If you use Nexo in research, cite the repository and the exact release you used."
-title: "Nexo: Local Research Data Quality Gate"
+title: "Nexo: REDCap Data Dictionary Change Impact Preflight"
 authors:
   - name: "Pedro Davi"
 version: 0.1.0
 license: MIT
 repository-code: "https://github.com/pedrodavi120/nexo"
 abstract: >-
-  A local-first Java command-line tool that validates a documented CSV profile
-  for research data and reports rule identifiers without cell values.
+  A local-first Java command-line tool that compares REDCap Data Dictionary
+  exports, classifies potentially consequential schema changes, and emits
+  human-readable, JSON, or SARIF findings without connecting to REDCap or
+  reading participant records.

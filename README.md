@@ -1,88 +1,75 @@
-<p align="center">
-  <img src="assets/logo-horizontal.png" alt="Nexo" width="190">
-</p>
+<p align="center"><img src="assets/logo-horizontal.png" alt="Nexo" width="240"></p>
 
-<p align="center"><strong>Um quality gate local para dados de pesquisa em saúde.</strong></p>
+<p align="center"><strong>Revise o impacto de mudanças no Data Dictionary antes do upload.</strong></p>
 
-<p align="center">
-  <img src="assets/cover.png" alt="Registros de pesquisa conectados por marcas de validação">
-</p>
+Nexo é uma ferramenta Java local para comparar duas versões de um Data Dictionary exportado pelo REDCap. Ela sinaliza remoções de campos e alterações de metadados que podem mudar o significado, a entrada ou a interpretação dos dados. Pesquisadores, data managers e equipes de integração podem colocar a revisão no fluxo de pull request ou CI.
 
-Nexo é uma ferramenta em Java para validar a estrutura e a integridade básica de arquivos tabulares usados em pesquisa clínica. Ela lê um perfil CSV documentado, transmite erros por códigos estáveis e linhas físicas do arquivo e evita imprimir valores da fonte.
+Nexo não se conecta ao REDCap, não vê registros existentes e não aplica mudanças. Um bloqueio significa “pare e revise o impacto”; não significa que dados foram comprovadamente perdidos.
 
-> **Estado:** protótipo funcional em desenvolvimento inicial. O perfil atual é próprio do Nexo; ele não declara compatibilidade com FHIR ou OMOP e não prova anonimização, validade clínica ou conformidade regulatória.
+## Em 30 segundos
 
-## Problema e limite
-
-Erros simples de estrutura e consistência atrasam análises e são difíceis de reproduzir quando cada projeto escreve um validador diferente. Nexo centraliza um conjunto pequeno de regras determinísticas que pode rodar antes da análise, localmente e sem alterar a fonte.
-
-Nexo não interpreta valores clínicos, calcula risco, recomenda cuidado ou decide elegibilidade. A validação estrutural é uma etapa de engenharia de dados, não uma aprovação ética ou clínica.
-
-## O que funciona hoje
-
-- Valida o perfil versionado `nexo-research-csv/1`.
-- Faz parsing streaming de CSV UTF-8 com aspas, campos com vírgulas, aspas escapadas e quebras de linha embutidas.
-- Verifica cabeçalhos obrigatórios, colunas duplicadas/vazias e nomes que podem indicar identificadores diretos.
-- Verifica chaves pseudônimas vazias/duplicadas, timestamp com fuso, código conceitual e valor não vazio.
-- Relata somente contagem, código da regra e linha; não relata valores de célula.
-- Roda com Java 17 e biblioteca padrão, sem serviço externo nem dependências de runtime.
-
-## Início rápido
-
-Requisitos: JDK 17 ou superior, com `javac` e `java` no `PATH`.
-
-### Linux e macOS
-
-```sh
-sh scripts/run.sh validate caminho/para/dados.csv
-sh scripts/check.sh
-```
-
-### Windows PowerShell
+Requer JDK 17+ com `javac` e `java` no `PATH`.
 
 ```powershell
-.\scripts\run.ps1 validate .\caminho\para\dados.csv
-.\scripts\check.ps1
+.\scripts\run.ps1 dictionary diff .\current.csv .\proposed.csv --format json
 ```
 
-O comando não escreve no CSV nem faz chamadas de rede. O perfil completo, as regras e os códigos de saída estão em [perfil CSV v1](docs/profile-v1.md) e [referência da CLI](docs/cli.md).
+Linux e macOS:
 
-## Contrato de entrada
-
-O cabeçalho requer as colunas abaixo. O parser aceita colunas adicionais se não houver duplicatas ou nomes suspeitos.
-
-```text
-record_key,subject_key,observed_at,concept_code,value,unit
+```sh
+sh scripts/run.sh dictionary diff current.csv proposed.csv --format json
 ```
 
-`record_key` e `subject_key` devem ser chaves pseudônimas. Elas ainda podem ser dados pessoais e devem ser tratadas como sensíveis. O cabeçalho pode conter um BOM UTF-8; nomes são aparados e comparados sem distinção entre maiúsculas e minúsculas.
+Para executar o diff em pipeline, compile/build a aplicação e escolha o limiar de falha:
 
-## Privacidade e uso
+```sh
+nexo dictionary diff current.csv proposed.csv --format sarif --fail-on review
+```
 
-Nexo é local e somente leitura. Relatórios não incluem valores, chaves, caminho do arquivo nem trechos da linha inválida. Uma heurística de nomes de coluna interrompe a validação quando encontra campos suspeitos; ela não inspeciona o conteúdo e não prova que uma tabela foi desidentificada.
+`--fail-on review` (padrão) retorna `1` quando encontra mudança que exige revisão; `--fail-on blocker` retorna `1` somente para mudanças bloqueantes; `--fail-on none` nunca falha por achado. Erro de sintaxe ou uso retorna `2`.
 
-Use somente arquivos que você tem autorização para processar, nos ambientes aprovados pelo responsável pelos dados e pela pesquisa. Não coloque dados reais, identificadores ou resultados clínicos em issues, testes, documentação ou screenshots. Veja [modelo de privacidade](docs/privacy.md).
+## O que é comparado
+
+- Campos removidos: `blocker`, pois valores existentes podem ficar órfãos ou ser descartados após implantação.
+- Mudanças de identificador de registro: `blocker`.
+- Tipo, rótulo, opções/cálculo, lógica condicional, validações e demais metadados alterados: `review`.
+- Campos adicionados: `info`.
+
+O formato de entrada é o CSV padrão de 18 colunas do REDCap Data Dictionary. A saída omite os valores de células e rótulos, inclui código estável, severidade, nome da variável e orientação resumida. `human`, `json` e `sarif` são aceitos em `--format`.
+
+## Limites de confiança
+
+O Nexo analisa apenas definições de esquema. Não lê CSV de registros, valores de participantes, configurações do projeto nem estado do servidor. Não conhece se um campo removido contém dados, se uma alteração é segura em determinado projeto, nem interpreta completamente a gramática de Branching Logic. O Data Manager deve conferir os achados com o projeto, a documentação e o plano de migração antes de importar o dicionário.
+
+O Nexo complementa as ferramentas de diff/lint existentes ao oferecer um quality gate Java e saídas orientadas a automação. A hipótese de que esse fluxo resolve uma lacuna real ainda precisa de validação com data managers; o projeto não afirma que não existam ferramentas comparáveis.
 
 ## Documentação
 
-- [Perfil, regras e semântica](docs/profile-v1.md)
-- [Formato CSV aceito](docs/csv-format.md)
-- [CLI e códigos de saída](docs/cli.md)
+- [CLI, saída e códigos de saída](docs/cli.md)
+- [Formato REDCap Data Dictionary](docs/dictionary-format.md)
+- [Semântica e severidades](docs/change-rules.md)
 - [Privacidade e limites](docs/privacy.md)
 - [Arquitetura](docs/architecture.md)
-- [Padrões e não conformidades](docs/standards.md)
-- [ADR-001: validador local e limitado](docs/decisions/ADR-001-scope.md)
-- [ADR-002: contrato de perfil versionado](docs/decisions/ADR-002-profile-contract.md)
-- [Roadmap](ROADMAP.md)
-- [Histórico de mudanças](CHANGELOG.md)
+- [Glossário](docs/glossary.md)
+- [Padrões e referências](docs/standards.md)
+- [ADR-001: ferramenta local e somente leitura](docs/decisions/ADR-001-scope.md)
+- [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Contribuição](CONTRIBUTING.md)
 
 ## Desenvolvimento
+
+PowerShell:
+
+```powershell
+.\scripts\check.ps1
+```
+
+Linux/macOS:
 
 ```sh
 sh scripts/check.sh
 ```
 
-Os testes geram valores sintéticos em tempo de execução e ficam em `src/test/java`. Não adicione arquivos de pacientes ou participantes. Consulte [CONTRIBUTING](CONTRIBUTING.md), [AGENTS.md](AGENTS.md) e [SECURITY](SECURITY.md).
+Os testes usam Data Dictionaries artificiais gerados em código em `src/test/java`. Não adicione exportações reais, dados de participantes ou identificadores ao repositório. Consulte [AGENTS.md](AGENTS.md) e [SECURITY.md](SECURITY.md).
 
 ## Licença
 

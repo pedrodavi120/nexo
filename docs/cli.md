@@ -3,25 +3,35 @@
 ## Comando
 
 ```text
-nexo validate <dataset.csv>
+nexo dictionary diff <current.csv> <proposed.csv> [--format human|json|sarif] [--fail-on none|review|blocker]
 ```
 
-Valida o arquivo com o perfil `nexo-research-csv/1`. O arquivo é aberto em modo somente leitura. A aplicação não modifica o CSV.
+Compara duas exportações do REDCap Data Dictionary em modo somente leitura. Padrão: `--format human --fail-on review`.
 
-## Saída
+## Saídas
 
-`stdout` usa linhas `chave=valor`: perfil aplicado, registros processados, número de issues e uma linha `line=... rule=...` por issue. Nenhum valor de célula, chave ou caminho do arquivo é impresso. Mensagem de erro de I/O é genérica para não expor caminho local.
+- `human`: uma linha por achado, severidade e nome do campo; resumo no final.
+- `json`: objeto com `schema: nexo-redcap-dictionary-diff/1` e array `changes`.
+- `sarif`: SARIF 2.1.0 para consumo por scanners e ferramentas de revisão.
 
-As linhas são números físicos do arquivo. Para registros CSV com quebras de linha embutidas, é mostrada a linha física inicial.
+Cada achado tem `code`, `severity` (`blocker`, `review`, `info`), `field` e `summary`. Nenhum valor de célula, rótulo, lógica ou opção do dicionário é emitido.
 
-## Códigos de saída
+## Limiares de falha
 
-| Código | Significado |
+| Valor | Código de saída `1` quando… |
 | --- | --- |
-| `0` | Arquivo legível e sem issues no perfil aplicado |
-| `1` | Uma ou mais issues de sintaxe, cabeçalho ou conteúdo |
-| `2` | Argumentos inválidos, caminho inválido ou erro de leitura |
+| `none` | Nunca por achados |
+| `review` | Existe `review` ou `blocker` (padrão) |
+| `blocker` | Existe `blocker` |
 
-## Entrada inválida
+`0` significa que o comando foi executado e não cruzou o limiar. `2` indica uso inválido, CSV malformado, arquivo ilegível ou estrutura fora do formato documentado. Erros estruturais usam mensagem genérica em `stderr`; conteúdo de células nunca é impresso.
 
-Um cabeçalho com campos suspeitos interrompe o processamento do corpo. Erro de parsing CSV vira `CSV_SYNTAX_INVALID`. Falhas de sistema de arquivos não reproduzem o caminho nem a mensagem da exceção no terminal.
+## Exemplos
+
+```sh
+nexo dictionary diff current.csv proposed.csv
+nexo dictionary diff current.csv proposed.csv --format json --fail-on blocker
+nexo dictionary diff current.csv proposed.csv --format sarif --fail-on review
+```
+
+Arquivos de dicionário ainda podem carregar nomes de campos sensíveis ao contexto do estudo. Reveja artefatos e logs antes de compartilhá-los publicamente. No PowerShell, o wrapper local é `scripts/run.ps1`; no Linux/macOS, `scripts/run.sh`.

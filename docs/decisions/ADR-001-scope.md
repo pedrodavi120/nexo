@@ -1,39 +1,25 @@
-# ADR-001: Começar por um quality gate local e limitado
+# ADR-001: Pré-voo local de mudanças no REDCap Data Dictionary
 
 - **Status:** Aceita
 - **Data:** 2026-12-18
 
 ## Contexto
 
-Dados tabulares usados em pesquisa podem falhar por problemas simples de estrutura antes de uma análise. Logs de validação também podem vazar dados de participantes se incluírem a célula inválida. A primeira versão precisa provar parsing e regras reproduzíveis sem fingir validar significado clínico.
+Atualizações de Data Dictionary podem remover campos ou mudar tipo, opções e significado. Guias de administração do REDCap alertam que a remoção pode excluir valores existentes. Ferramentas de diff e lint já existem, então Nexo precisa ser preciso sobre seu papel e não afirmar que o problema não tem solução.
 
 ## Decisão
 
-Construir uma CLI Java 17 local que valida um perfil CSV próprio. Relatórios mostram somente o identificador do perfil, contagens, linha física e código da regra. A entrada não é modificada e não há serviço de rede.
+Fazer um comparador Java 17 local para dois CSVs padrão de Data Dictionary. Sinalizar mudanças por severidade e emitir texto, JSON versionado e SARIF. Não conectar ao servidor e não analisar registros.
 
-## Alternativas consideradas
+## Alternativas
 
-### Aplicação web com Spring Boot e banco
-
-- **Vantagem:** interface e histórico multiusuário.
-- **Desvantagem:** cria superfície de rede, autenticação, retenção e governança antes de haver um fluxo que precise disso.
-- **Decisão:** rejeitada para o primeiro corte; CLI local é suficiente.
-
-### Pipeline que interpreta medidas ou calcula risco
-
-- **Vantagem:** poderia oferecer uma conclusão imediata.
-- **Desvantagem:** exigiria semântica clínica, referência científica, validação de domínio e governança muito além de checagem estrutural.
-- **Decisão:** fora do produto.
-
-### Emitir conteúdo da célula que falhou
-
-- **Vantagem:** facilita depuração pontual.
-- **Desvantagem:** pode expor dado de saúde em terminal, CI e logs retidos.
-- **Decisão:** rejeitada; issue contém regra e linha, nunca valor.
+- **Validador genérico de CSV clínico:** rejeitado por impor um esquema próprio sem alinhamento a um fluxo profissional específico.
+- **Aplicação web ligada ao REDCap:** rejeitada para o primeiro corte por exigir autenticação, credenciais e tratamento de dados do projeto.
+- **Aplicar ou migrar a proposta automaticamente:** rejeitada porque a ferramenta não vê valores nem configuração suficiente para provar segurança.
 
 ## Consequências
 
-- A ferramenta é útil como etapa inicial de pipeline, não como aprovação do conjunto.
-- O usuário deve manter os dados em um ambiente aprovado; `subject_key` e `record_key` continuam sensíveis.
-- O conjunto de regras é deliberadamente pequeno, e a heurística de cabeçalho é incompleta.
-- Perfil, parser e relatório são fronteiras separadas para permitir evolução sem confundir parsing com interpretação.
+- Um `blocker` exige revisão; não demonstra que há dados impactados.
+- A oportunidade é uma hipótese de workflow Java/CI e precisa ser validada com data managers.
+- O produto documenta concorrentes e limitações em vez de alegar inexistência de soluções.
+- Mudanças no esquema SARIF/JSON precisam atualizar a versão e o changelog.

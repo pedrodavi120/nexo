@@ -1,30 +1,24 @@
 # Privacidade e limites de confiança
 
-Nexo é uma ferramenta local de qualidade de dados de pesquisa, não um ambiente de processamento clínico certificado.
+Nexo é um comparador local de metadados de esquema. Ele não é um ambiente certificado para dados clínicos nem um validador clínico/regulatório.
 
-## Dados lidos e mantidos em memória
+## Dados processados
 
-- O arquivo completo é consumido em streaming, uma linha lógica por vez.
-- `record_key` é mantido em memória para detectar duplicatas.
-- Valores de células existem em memória durante a validação, mas não são copiados para `ValidationReport` nem impressos.
-- As issues mantêm somente linha física e código de regra.
-- Nenhum dado é gravado, enviado ou persistido pela aplicação.
+- Lê dois Data Dictionaries CSV em UTF-8.
+- Mantém definições de campo em memória para comparar as duas versões.
+- Não lê CSV de registros, prontuários, valores de participantes ou o banco REDCap.
+- Não faz chamadas de rede, não altera arquivos e não persiste relatórios.
+- Saídas omitem rótulos, opções, cálculos e lógica. Incluem nomes de variáveis e resumos de regras.
 
-O consumo de memória cresce com a quantidade de chaves únicas e issues. Não execute arquivos grandes ou sensíveis fora do ambiente aprovado pelo controlador de dados. Dumps de processo, swap ou ferramentas de diagnóstico do host ficam fora do controle do Nexo.
-
-## Heurística de cabeçalho
-
-Uma lista de nomes normalizados detecta alguns campos suspeitos, como e-mail, telefone, endereço, CPF/SSN, MRN e data de nascimento. A heurística pode ter falsos positivos e falsos negativos; não olha valores e não reconhece todos os identificadores diretos ou indiretos.
-
-`record_key` e `subject_key` são pseudônimos apenas por convenção de nome. Eles podem permitir reidentificação quando combinados com outra fonte. A aprovação do cabeçalho não é prova de anonimização ou de conformidade com LGPD, HIPAA ou protocolo ético.
+Nomes de campos e caminhos podem revelar o domínio de uma pesquisa. Controle logs do CI e artefatos segundo a política da instituição. A omissão de rótulos não equivale a anonimização.
 
 ## Uso seguro
 
-- Use somente dados e ambiente autorizados para a pesquisa.
-- Não envie CSV real, chaves, participantes ou resultados clínicos em issues, pull requests, logs ou screenshots.
-- Issues públicas e testes usam valores artificiais criados dentro do código de teste.
-- Revise o relatório e a política institucional antes de distribuir um conjunto.
+- Execute somente em ambiente e arquivos autorizados pelo responsável pelos dados.
+- Compare a proposta com a versão aprovada e verifique as diferenças no contexto do projeto.
+- Não trate `blocker` como confirmação de perda nem `0` como aprovação de segurança.
+- Não publique dicionários reais, nomes de estudo ou dados de participantes em issues, pull requests ou screenshots.
 
-## Fora de escopo
+## Fora do escopo
 
-Nexo não classifica risco, decide elegibilidade, recomenda tratamento, remove identificadores ou aplica política legal/regulatória. É uma camada de validação estrutural limitada.
+Nexo não se conecta ao REDCap, não descobre se há dados preenchidos, não valida Branching Logic por completo, não gera plano de migração e não decide permissibilidade ética ou regulatória. O data manager mantém a responsabilidade pela revisão e importação.

@@ -1,110 +1,81 @@
 package dev.voidstudio.nexo;
 
 import dev.voidstudio.nexo.csv.CsvRecordReader;
-import dev.voidstudio.nexo.validation.DatasetValidator;
-import dev.voidstudio.nexo.validation.ValidationReport;
+import dev.voidstudio.nexo.dictionary.RedcapDictionaryReader;
 import java.io.StringReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 public final class NexoTest {
     public static void main(String[] args) throws Exception {
-        validatesRowsWithoutIncludingValuesInTheReport();
-        flagsDirectIdentifiersAndMalformedTimestamps();
-        rejectsDuplicateHeadersAndRecordKeys();
-        reportsMalformedCsvWithoutItsContents();
-        parsesQuotedCommasAndNewlines();
+        detectsRemovedAndChangedFieldsWithoutIncludingMetadataValues();
+        acceptsApiHeaderAliasesAndFlagsIdentifierReplacement();
+        acceptsQuotedCommasAndNewlines();
+        rejectsMalformedDictionary();
     }
 
-    private static void validatesRowsWithoutIncludingValuesInTheReport() throws Exception {
-        Path file = Files.createTempFile("nexo-valid-", ".csv");
+    private static void acceptsApiHeaderAliasesAndFlagsIdentifierReplacement() throws Exception {
+        Path file = Files.createTempFile("nexo-api-", ".csv");
         try {
-            Files.writeString(file,
-                    "record_key,subject_key,observed_at,concept_code,value,unit\n"
-                    + "r-1,s-opaque,2026-01-03T12:00:00Z,LAB-X,4.2,mg/L\n");
-            ValidationReport report = new DatasetValidator().validate(file);
-            assert report.profileId().equals("nexo-research-csv/1");
-            assert report.recordsScanned() == 1;
-            assert !report.hasIssues();
-        } finally {
-            Files.deleteIfExists(file);
-        }
+            String csv = dictionary(row("record_id", "Records", "text", "Record ID", ""))
+                    .replace("Variable / Field Name", "field_name")
+                    .replace("Form Name", "form_name")
+                    .replace("Field Type", "field_type");
+            Files.writeString(file, csv);
+            var baseline = new RedcapDictionaryReader().read(file);
+            Files.writeString(file, dictionary(row("study_id", "Records", "text", "Study ID", "")));
+            var proposed = new RedcapDictionaryReader().read(file);
+            assert baseline.compare(proposed).stream().anyMatch(f -> f.code().equals("RECORD_ID_CHANGED"));
+        } finally { Files.deleteIfExists(file); }
     }
 
-    private static void flagsDirectIdentifiersAndMalformedTimestamps() throws Exception {
-        Path identifierFile = Files.createTempFile("nexo-identifier-", ".csv");
+    private static void detectsRemovedAndChangedFieldsWithoutIncludingMetadataValues() throws Exception {
+        Path before = Files.createTempFile("nexo-before-", ".csv");
+        Path after = Files.createTempFile("nexo-after-", ".csv");
         try {
-            Files.writeString(identifierFile,
-                    "record_key,subject_key,observed_at,concept_code,value,unit,email\n"
-                    + "private-id,s-opaque,tomorrow,LAB-X,4.2,mg/L,person@example.test\n");
-            ValidationReport report = new DatasetValidator().validate(identifierFile);
-            String rendered = report.issues().toString();
-            assert report.issues().size() == 1;
-            assert rendered.contains("SUSPECTED_IDENTIFIER_COLUMN");
-            assert !rendered.contains("private-id");
-            assert !rendered.contains("person@example.test");
-        } finally {
-            Files.deleteIfExists(identifierFile);
-        }
+            Files.writeString(before, dictionary(row("record_id", "Records", "text", "Record ID", ""), row("status", "Records", "radio", "Old label", "0, No | 1, Yes")));
+            Files.writeString(after, dictionary(row("record_id", "Records", "text", "Record ID", ""), row("status", "Records", "dropdown", "New label", "0, No | 1, Yes"), row("new_field", "Records", "text", "New field", "")));
+            var findings = new RedcapDictionaryReader().read(before).compare(new RedcapDictionaryReader().read(after));
+            assert findings.stream().anyMatch(f -> f.code().equals("FIELD_TYPE_CHANGED") && f.severity().equals("review"));
+            assert findings.stream().anyMatch(f -> f.code().equals("FIELD_LABEL_CHANGED"));
+            assert findings.stream().anyMatch(f -> f.code().equals("FIELD_ADDED") && f.severity().equals("info"));
+            assert !findings.toString().contains("Old label") && !findings.toString().contains("New label");
 
-        Path timestampFile = Files.createTempFile("nexo-timestamp-", ".csv");
-        try {
-            Files.writeString(timestampFile,
-                    "record_key,subject_key,observed_at,concept_code,value,unit\n"
-                    + "private-id,s-opaque,tomorrow,LAB-X,4.2,mg/L\n");
-            ValidationReport report = new DatasetValidator().validate(timestampFile);
-            assert report.issues().size() == 1;
-            assert report.issues().get(0).rule().equals("OBSERVED_AT_INVALID");
-        } finally {
-            Files.deleteIfExists(timestampFile);
-        }
+            Files.writeString(after, dictionary(row("record_id", "Records", "text", "Record ID", "")));
+            findings = new RedcapDictionaryReader().read(before).compare(new RedcapDictionaryReader().read(after));
+            assert findings.stream().anyMatch(f -> f.code().equals("FIELD_REMOVED") && f.severity().equals("blocker"));
+        } finally { Files.deleteIfExists(before); Files.deleteIfExists(after); }
     }
 
-    private static void parsesQuotedCommasAndNewlines() throws Exception {
-        try (CsvRecordReader csv = new CsvRecordReader(
-                new StringReader("a,b\n\"one, two\",\"line one\nline two\"\n"))) {
-            assert csv.nextRecord().equals(java.util.List.of("a", "b"));
-            assert csv.nextRecord().equals(java.util.List.of("one, two", "line one\nline two"));
+    private static void acceptsQuotedCommasAndNewlines() throws Exception {
+        try (CsvRecordReader csv = new CsvRecordReader(new StringReader("a,b\n\"one, two\",\"line one\nline two\"\n"))) {
+            assert csv.nextRecord().equals(List.of("a", "b"));
+            assert csv.nextRecord().equals(List.of("one, two", "line one\nline two"));
             assert csv.nextRecord() == null;
         }
     }
 
-    private static void rejectsDuplicateHeadersAndRecordKeys() throws Exception {
-        Path duplicateHeader = Files.createTempFile("nexo-header-", ".csv");
+    private static void rejectsMalformedDictionary() throws Exception {
+        Path file = Files.createTempFile("nexo-bad-", ".csv");
         try {
-            Files.writeString(duplicateHeader,
-                    "record_key,subject_key,observed_at,concept_code,value,unit,subject_key\n");
-            ValidationReport report = new DatasetValidator().validate(duplicateHeader);
-            assert report.issues().stream().anyMatch(issue -> issue.rule().equals("DUPLICATE_COLUMN"));
-        } finally {
-            Files.deleteIfExists(duplicateHeader);
-        }
-
-        Path duplicateKey = Files.createTempFile("nexo-key-", ".csv");
-        try {
-            Files.writeString(duplicateKey,
-                    "record_key,subject_key,observed_at,concept_code,value,unit\n"
-                    + "opaque-a,subject-a,2026-01-03T12:00:00Z,LAB-X,4.2,mg/L\n"
-                    + "opaque-a,subject-b,2026-01-03T13:00:00Z,LAB-X,4.3,mg/L\n");
-            ValidationReport report = new DatasetValidator().validate(duplicateKey);
-            assert report.issues().stream().anyMatch(issue -> issue.rule().equals("DUPLICATE_RECORD_KEY"));
-            assert !report.issues().toString().contains("opaque-a");
-        } finally {
-            Files.deleteIfExists(duplicateKey);
-        }
+            Files.writeString(file, "not a REDCap dictionary\n");
+            try { new RedcapDictionaryReader().read(file); throw new AssertionError("expected invalid header"); }
+            catch (java.io.IOException expected) { assert !expected.getMessage().contains("not a REDCap"); }
+        } finally { Files.deleteIfExists(file); }
     }
 
-    private static void reportsMalformedCsvWithoutItsContents() throws Exception {
-        Path malformed = Files.createTempFile("nexo-malformed-", ".csv");
-        try {
-            Files.writeString(malformed,
-                    "record_key,subject_key,observed_at,concept_code,value,unit\n"
-                    + "opaque-a,subject-a,2026-01-03T12:00:00Z,LAB-X,\"secret");
-            ValidationReport report = new DatasetValidator().validate(malformed);
-            assert report.issues().stream().anyMatch(issue -> issue.rule().equals("CSV_SYNTAX_INVALID"));
-            assert !report.issues().toString().contains("secret");
-        } finally {
-            Files.deleteIfExists(malformed);
-        }
+    private static String dictionary(String... rows) {
+        List<String> all = new ArrayList<>();
+        all.add("Variable / Field Name,Form Name,Section Header,Field Type,Field Label,\"Choices, Calculations, OR Slider Labels\",Field Note,\"Text Validation Type OR Show Slider Number\",Text Validation Min,Text Validation Max,Identifier?,\"Branching Logic (Show field only if...) \",Field Required?,\" Custom Alignment\",\" Question Number (surveys only)\",Matrix Group Name,\" Matrix Ranking?\",Field Annotation");
+        all.addAll(List.of(rows));
+        return String.join("\n", all) + "\n";
+    }
+
+    private static String row(String name, String form, String type, String label, String choices) {
+        String[] values = {name, form, "", type, label, choices, "", "", "", "", "", "", "", "", "", "", "", ""};
+        for (int i = 0; i < values.length; i++) values[i] = "\"" + values[i].replace("\"", "\"\"") + "\"";
+        return String.join(",", values);
     }
 }

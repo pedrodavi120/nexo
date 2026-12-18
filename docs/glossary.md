@@ -1,7 +1,8 @@
 # Glossário
 
-- **Perfil:** contrato versionado de cabeçalhos e regras aplicado a um arquivo.
-- **Chave pseudônima:** identificador substituto que ainda pode permitir reidentificação quando combinado com outras informações.
-- **Issue:** falha mecânica do perfil, identificada por regra e linha física; não é diagnóstico clínico.
-- **Conformidade:** atendimento a uma especificação e versão explícitas. Nexo não declara conformidade FHIR/OMOP atualmente.
-- **Desidentificação:** processo que requer contexto, controles e avaliação; a heurística de cabeçalho do Nexo não realiza esse processo.
+- **Data Dictionary:** metadados que descrevem campos, formulários e regras de entrada de um projeto REDCap.
+- **Mudança bloqueante (`blocker`):** alteração que deve ser investigada antes do upload; não afirma que existam registros afetados.
+- **Mudança para revisão (`review`):** mudança potencialmente semântica que exige avaliação do data manager.
+- **Variável/campo:** nome usado pelo REDCap para identificar uma definição no dicionário.
+- **SARIF:** formato JSON padronizado para intercambiar achados de ferramentas de análise.
+- **Branching Logic:** regra REDCap que controla quando um campo é exibido; Nexo compara seu texto, mas não interpreta toda a gramática.

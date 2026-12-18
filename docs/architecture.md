@@ -1,60 +1,37 @@
 # Arquitetura
 
-## C4 nível 1 — Contexto
+## Contexto e fluxo
 
 ```mermaid
 flowchart LR
-    Researcher[Pesquisador] --> Nexo[Nexo]
-    Dataset[(CSV local)] --> Nexo
-    Nexo --> Summary[Resumo de validação local]
+    Manager[Data manager / pesquisador] --> CLI[Nexo CLI Java 17]
+    Before[Data Dictionary atual] --> Reader[CsvRecordReader + reader de esquema]
+    After[Data Dictionary proposto] --> Reader
+    Reader --> Compare[Comparação por variável]
+    Compare --> Report[Achados determinísticos]
+    Report --> Human[Texto / JSON / SARIF]
 ```
 
-O pesquisador controla entrada e destino do relatório. Nexo não consulta servidor, banco de terminologia ou serviço de identidade.
+Não há servidor, conexão com REDCap, banco, dependência de terceiros ou escrita de arquivos. Os caminhos dos dois CSVs são abertos localmente em leitura.
 
-## C4 nível 2 — Container
+## Componentes
 
-```mermaid
-flowchart LR
-    CSV[Arquivo CSV UTF-8] --> CLI[CLI Java 17]
-    CLI --> Stdout[stdout: perfil, contagens e issues]
-    CLI --> Stderr[stderr: mensagens genéricas]
-```
+- `csv/CsvRecordReader`: streaming de registros CSV com quoting, aspas escapadas e linhas embutidas.
+- `dictionary/RedcapDictionaryReader`: confirma os cabeçalhos e forma dos 18 campos; não retém a posição original ou o conteúdo da linha nos erros.
+- `dictionary/RedcapDictionary`: indexa definições por nome de variável e compara atributos semânticos documentados.
+- `dictionary/DictionaryChange`: achado imutável com código, severidade, variável e resumo sem texto sensível do esquema.
+- `Nexo`: argumentos, limiar de falha e renderização human/JSON/SARIF.
 
-Há um container executável: processo Java 17. O arquivo é aberto em modo de leitura; nenhum armazenamento de aplicação é criado.
+## Invariantes
 
-## C4 nível 3 — Componentes
+1. CSV fonte nunca é alterado.
+2. Nenhuma chamada de rede é feita.
+3. Mensagens de diagnóstico não imprimem conteúdo de campos.
+4. Achados são determinísticos: os campos atuais aparecem na ordem da versão base; adições seguem a ordem da proposta.
+5. Remoções são bloqueadoras como medida conservadora; só a revisão humana no contexto do projeto pode decidir ação.
 
-```mermaid
-flowchart LR
-    CLI[Nexo] --> Reader[CsvRecordReader]
-    Reader --> Validator[DatasetValidator]
-    Validator --> Profile[ResearchCsvV1]
-    Validator --> Report[ValidationReport]
-    Report --> Output[Saída sem valores de células]
-```
+## Memória e limites
 
-- `csv/CsvRecordReader`: parsing de registros, escapes, quebras de linha embutidas e linha física.
-- `validation/ResearchCsvV1`: normalização do cabeçalho, colunas e heurística de identificadores.
-- `validation/DatasetValidator`: valida estrutura, chaves, timestamp e campos obrigatórios.
-- `validation/ValidationReport`: perfil aplicado, contagem e issues imutáveis com linha e código.
-- `Nexo`: argumentos, códigos de saída e saída de terminal.
+O parsing é streaming por registro, mas a comparação guarda todos os campos de ambas as versões em memória: O(número de campos × largura total do esquema). Data Dictionaries normalmente são metadados pequenos comparados aos dados de participantes; o Nexo não lê esses dados. Não há limite de tamanho configurável neste corte.
 
-Não há nível 4 de código separado: os trechos críticos do parser são exercitados diretamente por testes unitários e descritos em `docs/csv-format.md`.
-
-## Fluxo e invariantes
-
-1. A CLI abre o arquivo como UTF-8 e cria o leitor CSV.
-2. O cabeçalho é normalizado e verificado. Cabeçalho suspeito interrompe antes de ler registros.
-3. Registros são lidos um por vez; linhas com quantidade errada de colunas recebem issue e não são indexadas.
-4. O relatório retorna `profile`, quantidade de registros processados e issues contendo somente linha e regra.
-5. O processo retorna `0` sem issues, `1` com issues e `2` para erro de uso ou leitura.
-
-Invariantes de segurança: saída sem valores; `record_key` e `subject_key` tratados como sensíveis; nenhuma escrita ou chamada de rede; regras mecânicas sem interpretação clínica.
-
-## Complexidade e limite de escala
-
-O parser não materializa o arquivo inteiro. O validador guarda `record_key` para detectar duplicatas e acumula issues até o final; portanto o consumo de memória é O(chaves únicas + issues + maior registro). Nexo atende conjuntos locais moderados, mas ainda não oferece memória limitada, armazenamento externo ou limite configurável de issues. O roadmap trata isso antes de declarar suporte a arquivos muito grandes.
-
-## Evolução
-
-Os perfis ficam separados do parser para permitir contratos versionados. Um adaptador FHIR/OMOP futuro deve fixar uma versão, usar biblioteca de conformidade mantida e relatar somente as regras do perfil declarado; não deve transformar o perfil CSV próprio em uma alegação de compatibilidade.
+O comparador cobre os atributos estruturais documentados em [change-rules.md](change-rules.md), não a gramática completa de REDCap nem efeitos de implantação. Não é garantia de migração segura ou validação do servidor.
