@@ -1,0 +1,22 @@
+name: Bug report
+description: Report a reproducible Nexo issue
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Do not include source values, patient data, or study identifiers.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Nexo version and Java version
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce with synthetic values only
+    validations:
+      required: true

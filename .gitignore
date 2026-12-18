@@ -1,0 +1,6 @@
+/build/
+/out/
+*.class
+*.csv
+.DS_Store
+Thumbs.db
